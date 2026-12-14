@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234338ca'/%3E%3Cpath fill='%23fff' d='M7 7h8v8H7zm2 2v4h4V9zm8-2h8v8h-8zm2 2v4h4V9zM7 17h8v8H7zm2 2v4h4v-4zm8-2h3v3h-3zm5 0h3v3h-3zm-5 5h3v3h-3zm5 0h3v3h-3z'/%3E%3C/svg%3E">
+<title>QR-kód</title>
+<style>
+  html,body{margin:0;height:100%}
+  body{background:#0e0e10;display:grid;place-items:center;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#e5e7eb}
+  body.transparent{background:#0e0e10 repeating-conic-gradient(#1a1a1d 0 25%,#0e0e10 0 50%) 0 0/24px 24px}
+  #out img,#out svg{display:block;max-width:min(92vw,92vh);max-height:min(92vw,92vh);width:auto;height:auto;box-shadow:0 10px 40px #0008}
+  #out svg{width:min(92vw,92vh,var(--px));height:auto}
+  .err{max-width:520px;padding:28px;background:#18181b;border:1px solid #2e2e33;border-radius:14px;line-height:1.55}
+  .err h1{font-size:18px;margin:0 0 8px}.err p{margin:0 0 10px;color:#a1a1aa;font-size:14px}
+  .err code{background:#27272a;padding:2px 6px;border-radius:5px;font-size:13px;color:#e5e7eb;word-break:break-all}
+  .err a{color:#8fb4ff}
+</style>
+</head>
+<body>
+<div id="out" aria-live="polite"></div>
+<script src="../assets/vendor/qrcode.js"></script>
+<script src="../assets/qr-core.js"></script>
+<script>
+(function () {
+  const out = document.getElementById('out');
+  const params = new URLSearchParams(location.search);
+  const o = QRCore.normalize(params);
+
+  function fail(title, msg) {
+    document.title = 'QR-kód – hiba';
+    out.innerHTML = '<div class="err"><h1></h1><p></p><p>Példa: <code></code></p><p><a href="../#api">API-leírás megnyitása</a></p></div>';
+    out.querySelector('h1').textContent = title;
+    out.querySelector('p').textContent = msg;
+    out.querySelector('code').textContent = new URL('?data=https://example.com&size=512', location.href).href;
+  }
+
+  function download(href, name) {
+    const a = document.createElement('a');
+    a.href = href; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+
+  let model;
+  try { model = QRCore.build(o); }
+  catch (e) {
+    if (e.code === 'EMPTY') return fail('Hiányzó adat', 'Add meg, mi kerüljön a QR-kódba, például a data paraméterrel.');
+    return fail('Túl hosszú tartalom', 'Ennyi adat nem fér el egy QR-kódban. Rövidítsd a szöveget, vagy válassz alacsonyabb hibajavítást (ecc=L).');
+  }
+
+  document.title = 'QR-kód – ' + model.data.slice(0, 60);
+  if (o.bg === 'transparent') document.body.classList.add('transparent');
+
+  if (o.format === 'svg') {
+    const svg = QRCore.toSVG(model, o, o.size);
+    out.style.setProperty('--px', o.size + 'px');
+    out.innerHTML = svg;
+    if (o.download) {
+      const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
+      download(url, o.filename + '.svg');
+    }
+  } else {
+    const canvas = QRCore.toCanvas(model, o, o.size, null);
+    const dataUrl = canvas.toDataURL('image/png');
+    const img = new Image();
+    img.src = dataUrl; img.alt = 'QR-kód'; img.width = o.size; img.height = o.size;
+    out.appendChild(img);
+    if (o.download) download(dataUrl, o.filename + '.png');
+  }
+})();
+</script>
+</body>
+</html>
